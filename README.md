@@ -3,7 +3,8 @@
 A desktop program for RISC OS 5 that searches YouTube, shows the results
 with their pictures, and plays the video you click in **Reel**
 (riscos-ffmpeg), which decodes H.264 on the Raspberry Pi's hardware
-through ReelHWAccel. No web browser is involved: TubeSearch talks to YouTube's
+through ReelHWAccel (or in **ReelEGL**, which draws with the GPU, if you
+choose it). No web browser is involved: TubeSearch talks to YouTube's
 own API (Innertube) over HTTPS through the AcornSSL module.
 
 Not made by or connected with YouTube or Google.
@@ -21,7 +22,8 @@ filetypes).
 ## Using it
 
 Unzip `TubeSearch-x.y.z.zip`, open the directory with `!Reel` in it once (so
-the `*Reel` command exists), and run `!TubeSearch`. Click its icon bar icon,
+the `*Reel` command exists; or `!ReelEGL`, if you choose it under Player on
+the icon bar menu), and run `!TubeSearch`. Click its icon bar icon,
 type a search and press Return.
 
 | | |
@@ -35,7 +37,7 @@ type a search and press Return.
 | Refresh (or F5) | the page on screen fetched again (a live stream that has started, new videos) |
 | Menu | Play, Related, Channel, Save video, Copy (embed code, no-cookie embed code, link, short link), Subscribe, Back, Refresh, Quality (360p–1080p), Frame rate (30/60), Sound (my language / original / a language; languages you also understand) |
 | a pasted YouTube address | plays it, and shows what's related |
-| Menu on the icon bar icon | Info, Search, Subscriptions, My channels, Quality, Frame rate, Sound, Quit |
+| Menu on the icon bar icon | Info, Search, Subscriptions, My channels, Quality, Frame rate, Sound, Player (Reel or ReelEGL), Quit |
 | Uploaded (beside Search) | Any time, Today, This week, This month, This year |
 
 **Save video** (on a video's menu) saves it as an MP4: drag the save box's

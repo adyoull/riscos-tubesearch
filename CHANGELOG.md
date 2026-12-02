@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.0-rc16 (2026-12-02): ReelEGL
+
+- Player on the icon bar menu: Reel (the default) or ReelEGL. ReelEGL
+  (riscos-ffmpeg's player that draws with the GPU through OpenGL ES) is
+  given the same yt-dlp JSON file and started with *ReelEGL, the command
+  its !Boot sets up. The choice is kept in Choices:TubeSearch.Choices
+  (player = Reel/ReelEGL; also in Config). If the chosen player isn't
+  known yet, TubeSearch says which directory to open, and the status line
+  says which player a video is playing in.
+
 ## 0.2.0-rc15 (2026-11-26): riscos-crossdev 1.14
 
 - Built with riscos-crossdev 1.14, so linked with UnixLib 5.0.3.12

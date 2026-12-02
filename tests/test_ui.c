@@ -688,7 +688,14 @@ int main (int argc, char **argv)
   {
     const int *m = (const int *) last_menu;          /* title 3 words, colours, width, height, gap; items of 6 words */
     CHECK (m && !strcmp ((const char *) &m[7 + 3], "Info") && m[7 + 1] == 3, "Info's submenu is the Info box");
-    CHECK (m && !strcmp ((const char *) &m[7 + 7 * 6 + 3], "Quit") && (m[7 + 7 * 6] & 0x80), "Quit is last");
+    CHECK (m && !strcmp ((const char *) &m[7 + 8 * 6 + 3], "Quit") && (m[7 + 8 * 6] & 0x80), "Quit is last");
+    CHECK (m && !strcmp ((const char *) &m[7 + 7 * 6 + 3], "Player") && (m[7 + 7 * 6] & 2), "Player before it, then a line");
+    {
+      const int *pm = m ? (const int *) m[7 + 7 * 6 + 1] : NULL;     /* its submenu */
+      CHECK (pm && !strcmp ((const char *) &pm[7 + 3], "Reel") && (pm[7] & 1)
+             && !strcmp ((const char *) &pm[7 + 6 + 3], "ReelEGL") && !(pm[7 + 6] & 1) && (pm[7 + 6] & 0x80),
+             "Player: Reel (ticked), ReelEGL");
+    }
     CHECK (m && !strcmp ((const char *) &m[7 + 6 * 6 + 3], "Sound"), "Sound before it");
     CHECK (m && !strcmp ((const char *) &m[7 + 5 * 6 + 3], "Frame rate"), "Frame rate before that");
     CHECK (m && (m[7 + 2 * 6 + 2] & 0x100) && !strcmp ((const char *) m[7 + 2 * 6 + 3], "Subscriptions"), "Subscriptions");
@@ -849,10 +856,11 @@ int main (int argc, char **argv)
         fclose (f);
       }
     CHECK (strstr (text, "max_quality = 720\n") && strstr (text, "max_fps = 60\n") && strstr (text, "audio_language = mine\n")
-           && strstr (text, "languages = \n") && strstr (text, "search_date = any\n"), "the choices file");
+           && strstr (text, "languages = \n") && strstr (text, "search_date = any\n")
+           && strstr (text, "player = Reel\n"), "the choices file");
     yt_config_set ("max_quality", "1080");
     yt_config_set ("max_fps", "30");
-    CHECK (yt_config_load (path) == 6 && !strcmp (yt_config_get ("max_quality"), "720")
+    CHECK (yt_config_load (path) == 7 && !strcmp (yt_config_get ("max_quality"), "720")
            && !strcmp (yt_config_get ("max_fps"), "60"), "read back at the next start");
     click_tile (3, 100, 100, 2);
     sel[1] = 0;                                  /* Frame rate > 30 a second */
@@ -1709,6 +1717,46 @@ int main (int argc, char **argv)
   click_tile (1, 100, 100, 4);
   pump ();
   CHECK (!started[0] && strstr (report, "Reel isn't known"), "no Reel: said so");
+
+  /* Player > ReelEGL: videos go to !ReelEGL instead (the same JSON file),
+     kept in the Choices file */
+  {
+    int sel[4] = { 7, 1, -1, -1 };
+    char path[600], text[2000] = "";
+    FILE *f;
+    size_t n;
+    click (-2, 0, 100, 20, 2);
+    ui_event (9, sel);
+    CHECK (!strcmp (yt_config_get ("player"), "ReelEGL") && strstr (status (), "play in ReelEGL"), "ReelEGL chosen");
+    click (-2, 0, 100, 20, 2);
+    {
+      const int *m = (const int *) last_menu;
+      const int *pm = m ? (const int *) m[7 + 7 * 6 + 1] : NULL;
+      CHECK (pm && !(pm[7] & 1) && (pm[7 + 6] & 1), "ReelEGL ticked now");
+    }
+    snprintf (path, sizeof path, "%s.TubeSearch.Choices", getenv ("Choices$Write"));
+    if ((f = fopen (path, "r")))
+      {
+        n = fread (text, 1, sizeof text - 1, f);
+        text[n] = 0;
+        fclose (f);
+      }
+    CHECK (strstr (text, "player = ReelEGL\n") != NULL, "kept in the Choices file");
+    started[0] = 0;
+    click_tile (1, 100, 100, 4);
+    pump ();
+    CHECK (!started[0] && strstr (report, "ReelEGL isn't known") && strstr (report, "!ReelEGL"), "no ReelEGL: said so");
+    setenv ("Alias$ReelEGL", "/<ReelEGL$Dir> %*0", 1);
+    started[0] = 0;
+    click_tile (1, 100, 100, 4);
+    pump ();
+    CHECK (!strncmp (started, "ReelEGL ", 8) && strstr (started, "TubeSearchPlay") && strstr (status (), "in ReelEGL"),
+           "played in ReelEGL");
+    sel[1] = 0;
+    click (-2, 0, 100, 20, 2);
+    ui_event (9, sel);
+    CHECK (!strcmp (yt_config_get ("player"), "Reel"), "back to Reel");
+  }
 
   /* quit */
   {

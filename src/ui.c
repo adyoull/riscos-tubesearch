@@ -1130,6 +1130,12 @@ static void tv_init (void)
   ejsupd_check (0, NULL, NULL);             /* (once a day) */
 }
 
+/* "Reel" or "ReelEGL" (Config's player; anything else is taken as Reel) */
+static const char *player_name (void)
+{
+  return !strcmp (yt_config_get ("player"), "ReelEGL") ? "ReelEGL" : "Reel";
+}
+
 static void play_done (yt_play *pl, const char *err, void *ctx)
 {
   char path[256], cmd[320], msg[300];
@@ -1159,22 +1165,31 @@ static void play_done (yt_play *pl, const char *err, void *ctx)
       return;
     }
   free (json);
-  if (getenv ("Alias$Reel"))
-    snprintf (cmd, sizeof cmd, "Reel %s", path);
-  else
-    {
-      ui_report ("Reel isn't known yet: open the directory that has !Reel in it "
-                 "(so the Filer sees it), then try again.");
-      set_status ("Reel isn't known yet");
+  {
+    /* the player chosen (Player on the icon bar menu): !Reel, or !ReelEGL
+       (the same file: yt-dlp's -j JSON), known by the alias its !Boot sets */
+    const char *player = player_name ();
+    char alias[40];
+    snprintf (alias, sizeof alias, "Alias$%s", player);
+    if (getenv (alias))
+      snprintf (cmd, sizeof cmd, "%s %s", player, path);
+    else
+      {
+        snprintf (msg, sizeof msg, "%s isn't known yet: open the directory that has !%s in it "
+                  "(so the Filer sees it), then try again%s.", player, player,
+                  strcmp (player, "Reel") ? ", or choose Reel on the icon bar menu's Player" : "");
+        ui_report (msg);
+        set_status ("%s isn't known yet", player);
+        return;
+      }
+    if (fail (start_task (cmd, NULL)))
       return;
-    }
-  if (fail (start_task (cmd, NULL)))
-    return;
-  if (pl->audio_url && pl->audio.lang[0])
-    set_status ("Playing %dp%s in Reel, sound: %s%s", pl->quality, pl->live ? " (live)" : "",
-                yt_lang_name (pl->audio.lang), pl->audio.original ? " (original)" : pl->audio.dubbed ? " (dubbed)" : "");
-  else
-    set_status ("Playing %dp%s in Reel", pl->quality, pl->live ? " (live)" : "");
+    if (pl->audio_url && pl->audio.lang[0])
+      set_status ("Playing %dp%s in %s, sound: %s%s", pl->quality, pl->live ? " (live)" : "", player,
+                  yt_lang_name (pl->audio.lang), pl->audio.original ? " (original)" : pl->audio.dubbed ? " (dubbed)" : "");
+    else
+      set_status ("Playing %dp%s in %s", pl->quality, pl->live ? " (live)" : "", player);
+  }
 }
 
 static void play (const yt_item *it)
@@ -1893,6 +1908,7 @@ static void clip_message (const int *b)
 typedef struct { int flags, submenu, icon_flags; int data[3]; } menu_item;
 typedef struct { char title[12]; unsigned char colours[4]; int width, height, gap; menu_item item[32]; } menu_block;
 
+static menu_block player_menu;
 static menu_block quality_menu, bar_menu, tile_menu, date_menu, sound_menu, fps_menu, lang_menu, understood_menu,
   mine_menu, copy_menu;
 static char auto_language[32] = "en-GB", auto_region[8] = "GB";   /* from the territory, keyboard and Config */
@@ -1943,9 +1959,10 @@ static void save_choices (void)
   if (!path[0] || !(f = fopen (path, "w")))
     return;
   fprintf (f, "# TubeSearch's menu choices, saved as you make them (read after Config)\n"
-           "max_quality = %d\nmax_fps = %s\naudio_language = %s\nmy_language = %s\nlanguages = %s\nsearch_date = %s\n",
+           "max_quality = %d\nmax_fps = %s\naudio_language = %s\nmy_language = %s\nlanguages = %s\nsearch_date = %s\n"
+           "player = %s\n",
            quality, yt_config_get ("max_fps"), yt_config_get ("audio_language"), yt_config_get ("my_language"),
-           yt_config_get ("languages"), yt_date_word (search_date));
+           yt_config_get ("languages"), yt_date_word (search_date), player_name ());
   fclose (f);
 }
 
@@ -2121,6 +2138,16 @@ static void set_search_date (int date)
     go (YT_LIST_SEARCH, p->arg, p->arg);
 }
 
+/* Player: which of riscos-ffmpeg's players videos go to. Reel plots the
+   pictures (or uses the overlay); ReelEGL draws them with OpenGL ES (EGL) */
+static void build_player_menu (void)
+{
+  int egl = !strcmp (player_name (), "ReelEGL");
+  menu_init (&player_menu, "Player", 200);
+  menu_add (&player_menu, 0, "Reel", 0, egl ? 0 : 1);
+  menu_add (&player_menu, 1, "ReelEGL", 0, (egl ? 1 : 0) | 0x80);
+}
+
 static void open_iconbar_menu (int x)
 {
   build_quality_menu ();
@@ -2136,10 +2163,12 @@ static void open_iconbar_menu (int x)
   menu_add (&bar_menu, 3, "My channels", 0, 2);
   menu_add (&bar_menu, 4, "Quality", (int) &quality_menu, 0);
   menu_add (&bar_menu, 5, "Frame rate", (int) &fps_menu, 0);
-  menu_add (&bar_menu, 6, "Sound", (int) &sound_menu, 2 /* dotted line */);
-  menu_add (&bar_menu, 7, "Quit", 0, 0x80);
+  menu_add (&bar_menu, 6, "Sound", (int) &sound_menu, 0);
+  build_player_menu ();
+  menu_add (&bar_menu, 7, "Player", (int) &player_menu, 2 /* dotted line */);
+  menu_add (&bar_menu, 8, "Quit", 0, 0x80);
   menu_open = M_ICONBAR;
-  fail (_swix (Wimp_CreateMenu, _INR (1, 3), &bar_menu, x - 64, 96 + 8 * 44 + 2 * 24));
+  fail (_swix (Wimp_CreateMenu, _INR (1, 3), &bar_menu, x - 64, 96 + 9 * 44 + 2 * 24));
 }
 
 /* The window menu's Subscribe/Unsubscribe: which channel, and where things are */
@@ -2312,13 +2341,20 @@ static int menu_selection (const int *sel)
         choose_fps (sel[1]);
       else if (sel[0] == 6 && sel[1] >= 0)
         choose_sound (sel + 1);
-      else if (sel[0] == 7)
+      else if (sel[0] == 7 && (sel[1] == 0 || sel[1] == 1))
+        {
+          yt_config_set ("player", sel[1] ? "ReelEGL" : "Reel");
+          save_choices ();
+          set_status ("Videos will play in %s", player_name ());
+        }
+      else if (sel[0] == 8)
         return 1;
       if (adjust)
         {
           build_quality_menu ();
           build_fps_menu ();
           build_sound_menu ();
+          build_player_menu ();
           _swix (Wimp_CreateMenu, _INR (1, 3), &bar_menu, 0, 0);
           return 0;
         }

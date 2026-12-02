@@ -11,6 +11,7 @@ It needs:
   - SharedUnixLibrary 1.16 or later and ARMEABISupport (PackMan);
   - Reel 0.1.27 or later: open the directory that has !Reel in it once,
     so the Filer has seen it (that sets up the *Reel command TubeSearch uses);
+    or ReelEGL instead (Player on the icon bar menu), the same way;
   - a desktop of 32 thousand or 16 million colours (the pictures are
     plotted without a colour table).
 
@@ -98,7 +99,12 @@ Any time. Changing it searches again with the same words; Back returns to
 the results before. Config's search_date sets where it starts.
 
 Menu on the icon bar icon has Info (the version), Search...,
-Subscriptions, My channels, Quality, Frame rate, Sound and Quit.
+Subscriptions, My channels, Quality, Frame rate, Sound, Player and Quit.
+
+Player is the program videos play in: Reel (the default) or ReelEGL, both
+from riscos-ffmpeg. ReelEGL draws the pictures with the Pi's GPU (OpenGL
+ES); it reads the same file TubeSearch gives Reel. Open the directory that
+has !ReelEGL in it once, so the Filer has seen it, before choosing it.
 
 Quality (on the menus) is the tallest video asked for: 360p, 480p,
 720p or 1080p (the default). Frame rate is the most frames a second: 30
@@ -106,7 +112,7 @@ Quality (on the menus) is the tallest video asked for: 360p, 480p,
 Pi decodes in hardware up to 1080p, and AAC sound. If a video has nothing
 within both, it keeps to the Quality and takes the slowest frame rate.
 
-Quality, Frame rate, Sound and the Uploaded filter are remembered: they're
+Quality, Frame rate, Sound, Player and the Uploaded filter are remembered: they're
 saved in Choices:TubeSearch.Choices as you choose them, and used the next
 time TubeSearch starts (over the Config file's settings).
 

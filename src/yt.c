@@ -32,6 +32,7 @@ static setting settings[] = {
   { "channel_videos_params", "EgZ2aWRlb3PyBgQKAjoA", NULL },
   { "max_quality", "1080", NULL },
   { "max_fps", "30", NULL },                  /* the most frames a second: 30 or 60 */
+  { "player", "Reel", NULL },                 /* Reel or ReelEGL: the player videos go to */
   { "stream_format", "hls", NULL },           /* hls, dash (yt.h) */
   { "audio_language", "mine", NULL },         /* mine, original, or a language code (yt.h) */
   { "languages", "", NULL },

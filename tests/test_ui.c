@@ -688,15 +688,23 @@ int main (int argc, char **argv)
   {
     const int *m = (const int *) last_menu;          /* title 3 words, colours, width, height, gap; items of 6 words */
     CHECK (m && !strcmp ((const char *) &m[7 + 3], "Info") && m[7 + 1] == 3, "Info's submenu is the Info box");
-    CHECK (m && !strcmp ((const char *) &m[7 + 8 * 6 + 3], "Quit") && (m[7 + 8 * 6] & 0x80), "Quit is last");
-    CHECK (m && !strcmp ((const char *) &m[7 + 7 * 6 + 3], "Player") && (m[7 + 7 * 6] & 2), "Player before it, then a line");
+    CHECK (m && !strcmp ((const char *) &m[7 + 9 * 6 + 3], "Quit") && (m[7 + 9 * 6] & 0x80), "Quit is last");
+    CHECK (m && !strcmp ((const char *) &m[7 + 8 * 6 + 3], "Player") && (m[7 + 8 * 6] & 2), "Player before it, then a line");
+    CHECK (m && (m[7 + 6 * 6 + 2] & 0x100) && !strcmp ((const char *) m[7 + 6 * 6 + 3], "Video format"),
+           "Video format after Frame rate");
     {
-      const int *pm = m ? (const int *) m[7 + 7 * 6 + 1] : NULL;     /* its submenu */
+      const int *fm = m ? (const int *) m[7 + 6 * 6 + 1] : NULL;
+      CHECK (fm && !strcmp ((const char *) &fm[7 + 3], "H.264") && (fm[7] & 1)
+             && !strcmp ((const char *) &fm[7 + 6 + 3], "VP9") && !(fm[7 + 6] & 1)
+             && !strcmp ((const char *) &fm[7 + 12 + 3], "AV1") && (fm[7 + 12] & 0x80), "Video format: H.264 (ticked), VP9, AV1");
+    }
+    {
+      const int *pm = m ? (const int *) m[7 + 8 * 6 + 1] : NULL;     /* its submenu */
       CHECK (pm && !strcmp ((const char *) &pm[7 + 3], "Reel") && (pm[7] & 1)
              && !strcmp ((const char *) &pm[7 + 6 + 3], "ReelEGL") && !(pm[7 + 6] & 1) && (pm[7 + 6] & 0x80),
              "Player: Reel (ticked), ReelEGL");
     }
-    CHECK (m && !strcmp ((const char *) &m[7 + 6 * 6 + 3], "Sound"), "Sound before it");
+    CHECK (m && !strcmp ((const char *) &m[7 + 7 * 6 + 3], "Sound"), "Sound before it");
     CHECK (m && !strcmp ((const char *) &m[7 + 5 * 6 + 3], "Frame rate"), "Frame rate before that");
     CHECK (m && (m[7 + 2 * 6 + 2] & 0x100) && !strcmp ((const char *) m[7 + 2 * 6 + 3], "Subscriptions"), "Subscriptions");
     menus_made = 0;
@@ -860,7 +868,7 @@ int main (int argc, char **argv)
            && strstr (text, "player = Reel\n"), "the choices file");
     yt_config_set ("max_quality", "1080");
     yt_config_set ("max_fps", "30");
-    CHECK (yt_config_load (path) == 7 && !strcmp (yt_config_get ("max_quality"), "720")
+    CHECK (yt_config_load (path) == 8 && !strcmp (yt_config_get ("max_quality"), "720")
            && !strcmp (yt_config_get ("max_fps"), "60"), "read back at the next start");
     click_tile (3, 100, 100, 2);
     sel[1] = 0;                                  /* Frame rate > 30 a second */
@@ -1082,8 +1090,8 @@ int main (int argc, char **argv)
     click_tile (1, 100, 100, 2);
     {
       const int *m = (const int *) last_menu;
-      int sel[4] = { 10, 1, -1, -1 };            /* Play, Related, Channel, Save video, Copy, Subscribe, Back, Refresh, Quality, Frame rate, Sound > Original */
-      CHECK (m && !strcmp ((const char *) &m[7 + 10 * 6 + 3], "Sound") && (m[7 + 10 * 6] & 0x80), "the Sound menu, last");
+      int sel[4] = { 11, 1, -1, -1 };            /* Play, Related, Channel, Save video, Copy, Subscribe, Back, Refresh, Quality, Frame rate, Video format, Sound > Original */
+      CHECK (m && !strcmp ((const char *) &m[7 + 11 * 6 + 3], "Sound") && (m[7 + 11 * 6] & 0x80), "the Sound menu, last");
       ui_event (9, sel);
     }
     CHECK (!strcmp (yt_config_get ("audio_language"), "original"), "Sound > Original chosen");
@@ -1100,7 +1108,7 @@ int main (int argc, char **argv)
         }
       click_tile (1, 100, 100, 2);
       m = (const int *) last_menu;
-      sm = m ? (const int *) m[7 + 10 * 6 + 1] : NULL;
+      sm = m ? (const int *) m[7 + 11 * 6 + 1] : NULL;
       CHECK (sm && !strcmp ((const char *) &sm[7 + 2 * 6 + 3], "Language") && (sm[7 + 1 * 6] & 2)
              && (sm[7 + 3 * 6] & 0x80) && !strcmp ((const char *) sm[7 + 3 * 6 + 3], "I also understand"),
              "Sound: My language, Original, Language, I also understand");
@@ -1109,39 +1117,39 @@ int main (int argc, char **argv)
       CHECK (lm && um && fr >= 0 && !strncmp ((const char *) &lm[7 + fr * 6 + 3], "French", 6)
              && !(lm[7 + fr * 6] & 1) && !(um[7 + en * 6] & 1), "the languages, none ticked");
       {
-        int sel[4] = { 10, 2, fr, -1 };
+        int sel[4] = { 11, 2, fr, -1 };
         ui_event (9, sel);
       }
       CHECK (!strcmp (yt_config_get ("audio_language"), "fr"), "Sound > Language > French");
       click_tile (1, 100, 100, 2);
       m = (const int *) last_menu;
-      sm = (const int *) m[7 + 10 * 6 + 1];
+      sm = (const int *) m[7 + 11 * 6 + 1];
       lm = (const int *) sm[7 + 2 * 6 + 1];
       CHECK ((sm[7 + 2 * 6] & 1) && (lm[7 + fr * 6] & 1) && !(sm[7] & 1), "French ticked (and Language)");
       {
-        int sel[4] = { 10, 3, en, -1 };
+        int sel[4] = { 11, 3, en, -1 };
         ui_event (9, sel);
       }
       CHECK (!strcmp (yt_config_get ("languages"), "en"), "I also understand > English");
       click_tile (1, 100, 100, 2);
       m = (const int *) last_menu;
-      sm = (const int *) m[7 + 10 * 6 + 1];
+      sm = (const int *) m[7 + 11 * 6 + 1];
       um = (const int *) sm[7 + 3 * 6 + 1];
       CHECK (um[7 + en * 6] & 1, "English ticked");
       {
-        int sel[4] = { 10, 3, en, -1 };
+        int sel[4] = { 11, 3, en, -1 };
         ui_event (9, sel);
       }
       CHECK (!strcmp (yt_config_get ("languages"), ""), "and off again");
       /* Sound > My language > French: the language and country YouTube is told; then Automatic */
       click_tile (1, 100, 100, 2);
       m = (const int *) last_menu;
-      sm = (const int *) m[7 + 10 * 6 + 1];
+      sm = (const int *) m[7 + 11 * 6 + 1];
       {
         const int *mm = (const int *) sm[7 + 1];
         CHECK (mm && !strcmp ((const char *) &mm[7 + 3], "Automatic") && (mm[7] & 1) && (mm[7] & 2)
                && !strncmp ((const char *) &mm[7 + (fr + 1) * 6 + 3], "French", 6), "My language: Automatic (ticked), then the languages");
-        int sel[4] = { 10, 0, fr + 1, -1 };
+        int sel[4] = { 11, 0, fr + 1, -1 };
         ui_event (9, sel);
       }
       CHECK (!strcmp (yt_config_get ("language"), "fr") && !strcmp (yt_config_get ("region"), "FR")
@@ -1160,10 +1168,10 @@ int main (int argc, char **argv)
       }
       click_tile (1, 100, 100, 2);
       m = (const int *) last_menu;
-      sm = (const int *) m[7 + 10 * 6 + 1];
+      sm = (const int *) m[7 + 11 * 6 + 1];
       CHECK (!strcmp ((const char *) sm[7 + 3], "My language (French)"), "and named");
       {
-        int sel[4] = { 10, 0, 0, -1 };             /* Automatic */
+        int sel[4] = { 11, 0, 0, -1 };             /* Automatic */
         ui_event (9, sel);
       }
       CHECK (!strcmp (yt_config_get ("language"), "fr") && !strcmp (yt_config_get ("region"), "FR")
@@ -1174,7 +1182,7 @@ int main (int argc, char **argv)
     }
     click_tile (1, 100, 100, 2);
     {
-      const int *m = (const int *) last_menu, *sm = m ? (const int *) m[7 + 10 * 6 + 1] : NULL;
+      const int *m = (const int *) last_menu, *sm = m ? (const int *) m[7 + 11 * 6 + 1] : NULL;
       CHECK (sm && (sm[7 + 2] & 0x100) && !strcmp ((const char *) sm[7 + 3], "My language (German)"),
              "Sound's first item names my language");
     }
@@ -1721,7 +1729,7 @@ int main (int argc, char **argv)
   /* Player > ReelEGL: videos go to !ReelEGL instead (the same JSON file),
      kept in the Choices file */
   {
-    int sel[4] = { 7, 1, -1, -1 };
+    int sel[4] = { 8, 1, -1, -1 };
     char path[600], text[2000] = "";
     FILE *f;
     size_t n;
@@ -1731,7 +1739,7 @@ int main (int argc, char **argv)
     click (-2, 0, 100, 20, 2);
     {
       const int *m = (const int *) last_menu;
-      const int *pm = m ? (const int *) m[7 + 7 * 6 + 1] : NULL;
+      const int *pm = m ? (const int *) m[7 + 8 * 6 + 1] : NULL;
       CHECK (pm && !(pm[7] & 1) && (pm[7 + 6] & 1), "ReelEGL ticked now");
     }
     snprintf (path, sizeof path, "%s.TubeSearch.Choices", getenv ("Choices$Write"));
@@ -1756,6 +1764,55 @@ int main (int argc, char **argv)
     click (-2, 0, 100, 20, 2);
     ui_event (9, sel);
     CHECK (!strcmp (yt_config_get ("player"), "Reel"), "back to Reel");
+  }
+
+  /* Video format > VP9 (icon bar menu): Reel gets the VP9 DASH stream; kept
+     in Choices; the video's menu has it too; back to H.264 */
+  {
+    int sel[4] = { 6, 1, -1, -1 };
+    char path[600], text[2000] = "";
+    FILE *f;
+    size_t n;
+    click (-2, 0, 100, 20, 2);
+    ui_event (9, sel);
+    CHECK (!strcmp (yt_config_get ("video_format"), "vp9") && strstr (status (), "in VP9"), "VP9 chosen");
+    snprintf (path, sizeof path, "%s.TubeSearch.Choices", getenv ("Choices$Write"));
+    if ((f = fopen (path, "r")))
+      {
+        n = fread (text, 1, sizeof text - 1, f);
+        text[n] = 0;
+        fclose (f);
+      }
+    CHECK (strstr (text, "video_format = vp9\n") != NULL, "VP9 kept in the Choices file");
+    setenv ("Alias$Reel", "/<Reel$Dir> %*0", 1);
+    started[0] = 0;
+    free (saved_data);
+    saved_data = NULL;
+    click_tile (1, 100, 100, 4);
+    pump ();
+    CHECK (started[0] && saved_data && strstr (saved_data, "\"vcodec\":\"vp9\"") && !strstr (saved_data, "m3u8"),
+           "Reel gets the VP9 stream (DASH)");
+    CHECK (strstr (status (), "p VP9 in Reel") != NULL, "the status line says VP9");
+    click_tile (1, 100, 100, 2);                       /* the video's menu */
+    {
+      const int *m = (const int *) last_menu;
+      int k, at = -1;
+      for (k = 0; m && k < 16; k++)
+        if ((m[7 + k * 6 + 2] & 0x100) && !strcmp ((const char *) m[7 + k * 6 + 3], "Video format"))
+          at = k;
+      CHECK (at > 0 && !strcmp ((const char *) &m[7 + (at - 1) * 6 + 3], "Frame rate")
+             && !strcmp ((const char *) &m[7 + (at + 1) * 6 + 3], "Sound"), "the video's menu: Frame rate, Video format, Sound");
+      if (at > 0)
+        {
+          int s2[4] = { at, 2, -1, -1 };
+          ui_event (9, s2);
+          CHECK (!strcmp (yt_config_get ("video_format"), "av1"), "AV1 from the video's menu");
+        }
+    }
+    sel[1] = 0;
+    click (-2, 0, 100, 20, 2);
+    ui_event (9, sel);
+    CHECK (!strcmp (yt_config_get ("video_format"), "h264"), "back to H.264");
   }
 
   /* quit */

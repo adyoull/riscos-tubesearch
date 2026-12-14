@@ -243,4 +243,12 @@ char *yt_share_text (int kind, const char *id, const char *title);
    headers). malloc'd. */
 char *yt_reel_json (const yt_play *p, const char *video_id);
 
+/* Video format (Config's video_format): H.264 (the default; the Pi's
+   hardware decodes it), VP9 or AV1 (decoded by the ARM). When the format
+   asked for isn't there within Quality and Frame rate, H.264 is used. */
+enum { YT_FORMAT_H264, YT_FORMAT_VP9, YT_FORMAT_AV1 };
+int yt_video_format (void);
+/* Which of those a DASH stream's mimeType is (8-bit only), or -1 */
+int yt_mime_format (const char *mime);
+
 #endif

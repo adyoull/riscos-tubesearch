@@ -6,7 +6,7 @@
 # values from yt-dlp (yt_dlp/extractor/youtube/_base.py, the VISIONOS
 # client) or NewPipe can be put here without a new TubeSearch.
 #
-# Quality, Frame rate, Sound and Uploaded on the menus are saved, as you
+# Quality, Frame rate, Video format, Sound, Player and Uploaded on the menus are saved, as you
 # choose them, in Choices:TubeSearch.Choices, which is read after this
 # file: a choice made there wins over the lines below.
 #
@@ -16,6 +16,16 @@ max_quality = 1080
 # The most frames a second to ask for: 30 or 60. (If a video only has
 # faster ones at your Quality, the slowest of those.)
 max_fps = 30
+
+# Video format (Video format on the menus): the coding asked for.
+#   h264  H.264, which the Raspberry Pi decodes in its video hardware
+#   vp9   VP9: a smaller stream for the same picture; the ARM decodes it
+#         (a Pi 4 manages 1080p at 30 a second)
+#   av1   AV1: smaller still, but much harder work for the ARM (smooth at
+#         1080p30 on a Pi 4 only with the multicore Reel)
+# A video that hasn't got VP9 or AV1 within the Quality and Frame rate is
+# played as H.264. VP9 and AV1 come only as the two DASH streams (not HLS).
+video_format = h264
 
 # How the video is played:
 #   hls   YouTube's HLS playlists: short pieces, each its own request

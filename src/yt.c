@@ -32,7 +32,8 @@ static setting settings[] = {
   { "channel_videos_params", "EgZ2aWRlb3PyBgQKAjoA", NULL },
   { "max_quality", "1080", NULL },
   { "max_fps", "30", NULL },                  /* the most frames a second: 30 or 60 */
-  { "player", "Reel", NULL },                 /* Reel or ReelEGL: the player videos go to */
+  { "player", "Reel", NULL },
+  { "video_format", "h264", NULL },           /* h264, vp9 or av1: the picture's coding asked for */                 /* Reel or ReelEGL: the player videos go to */
   { "stream_format", "hls", NULL },           /* hls, dash (yt.h) */
   { "audio_language", "mine", NULL },         /* mine, original, or a language code (yt.h) */
   { "languages", "", NULL },
@@ -1018,6 +1019,37 @@ static int better_video (int have, int q, int fps, long rate, int bq, int bfps, 
   return q != bq ? q < bq : fps != bfps ? fps < bfps : rate > brate;
 }
 
+/* Config's video_format: YT_FORMAT_H264 (also anything not known),
+   YT_FORMAT_VP9 or YT_FORMAT_AV1 */
+int yt_video_format (void)
+{
+  const char *v = CFG ("video_format");
+  return !strcmp (v, "vp9") ? YT_FORMAT_VP9 : !strcmp (v, "av1") ? YT_FORMAT_AV1 : YT_FORMAT_H264;
+}
+
+/* Which of the three a DASH stream's mimeType is: YT_FORMAT_H264 for
+   H.264 in MP4, _VP9 for 8-bit VP9 (profile 0) in WebM, _AV1 for 8-bit
+   AV1 in MP4; -1 for anything else (HDR's 10-bit VP9 and AV1 included). */
+int yt_mime_format (const char *mime)
+{
+  const char *c = mime ? strstr (mime, "codecs=\"") : NULL;
+  if (!c)
+    return -1;
+  c += 8;
+  if (!strncmp (mime, "video/mp4", 9) && !strncmp (c, "avc1", 4))
+    return YT_FORMAT_H264;
+  if (!strncmp (mime, "video/webm", 10) && (!strncmp (c, "vp9\"", 4) || !strncmp (c, "vp09.00.", 8)))
+    return YT_FORMAT_VP9;
+  if (!strncmp (mime, "video/mp4", 9) && !strncmp (c, "av01.0.", 7))
+    {
+      /* av01.P.LLT.DD: DD the bit depth */
+      const char *d = strchr (c + 7, '.');
+      if (d && !strncmp (d, ".08", 3))
+        return YT_FORMAT_AV1;
+    }
+  return -1;
+}
+
 static int lines_of (const jnode *f)
 {
   const char *q = j_str (j_get (f, "qualityLabel"));
@@ -1535,10 +1567,11 @@ int yt_parse_player (const char *json, size_t len, int maxq, yt_play *p, char *e
 {
   char jerr[96], buf[512];
   jdoc *d = json_parse (json, len, jerr, sizeof jerr);
-  const jnode *root, *ps, *sd, *af, *best_v = NULL, *best_a = NULL, *f;
+  const jnode *root, *ps, *sd, *af, *best_v = NULL, *best_a = NULL, *f, *alt_v = NULL;
   const char *status, *hls;
-  int best_q = 0, best_as = 0, best_fps = 0;
-  long best_vb = 0, best_ab = 0;
+  int best_q = 0, best_as = 0, best_fps = 0, alt_q = 0, alt_fps = 0;
+  int want = yt_video_format ();
+  long best_vb = 0, best_ab = 0, alt_vb = 0;
   yt_audio aud, best_aud;
 
   memset (p, 0, sizeof *p);
@@ -1595,7 +1628,19 @@ int yt_parse_player (const char *json, size_t len, int maxq, yt_play *p, char *e
             continue;
           if (!j_str (j_get (f, "url")) && !j_str (j_get (f, "signatureCipher")) && !j_str (j_get (f, "cipher")))
             continue;
-          if (!strncmp (mime, "video/mp4", 9) && strstr (mime, "avc1"))
+          if (want != YT_FORMAT_H264 && yt_mime_format (mime) == want)
+            {
+              /* the format asked for (Video format on the menus), kept apart */
+              int q = lines_of (f), fps = (int) j_long (j_get (f, "fps"), 30);
+              if (better_video (alt_v != NULL, q, fps, rate, alt_q, alt_fps, alt_vb, maxq))
+                {
+                  alt_v = f;
+                  alt_q = q;
+                  alt_fps = fps;
+                  alt_vb = rate;
+                }
+            }
+          else if (!strncmp (mime, "video/mp4", 9) && strstr (mime, "avc1"))
             {
               int q = lines_of (f), fps = (int) j_long (j_get (f, "fps"), 30);
               if (better_video (best_v != NULL, q, fps, rate, best_q, best_fps, best_vb, maxq))
@@ -1617,6 +1662,17 @@ int yt_parse_player (const char *json, size_t len, int maxq, yt_play *p, char *e
                   best_aud = aud;
                 }
             }
+        }
+    }
+  /* VP9 or AV1 when asked for and it has one within Quality and Frame
+     rate; otherwise H.264 as always */
+  if (alt_v)
+    {
+      int maxfps = atoi (CFG ("max_fps"));
+      if (alt_q <= maxq && alt_fps <= (maxfps < 1 ? 30 : maxfps))
+        {
+          best_v = alt_v;
+          best_q = alt_q;
         }
     }
   if (best_v && best_a)
@@ -1685,6 +1741,9 @@ void yt_play_free (yt_play *p)
 
 int yt_want_hls (const yt_play *p)
 {
+  /* (VP9 and AV1 come only as DASH streams: when one was chosen, it's used) */
+  if (p->hls_url && !p->live && p->video_url && p->audio_url && strncmp (p->codec, "avc1", 4))
+    return 0;
   return p->hls_url && (p->live || !p->video_url || !strcmp (CFG ("stream_format"), "hls"));
 }
 

@@ -1136,6 +1136,26 @@ static const char *player_name (void)
   return !strcmp (yt_config_get ("player"), "ReelEGL") ? "ReelEGL" : "Reel";
 }
 
+static const char *const format_names[] = { "H.264", "VP9", "AV1" };
+
+/* For the status line: " VP9" or " AV1" when that's what plays; " H.264
+   (no VP9 within Quality)" when another format was asked for but the video
+   hasn't got it; "" for H.264 as usual */
+static const char *format_note (const yt_play *pl)
+{
+  static char note[64];
+  int want = yt_video_format ();
+  if (!strncmp (pl->codec, "av01", 4))
+    return " AV1";
+  if (!strncmp (pl->codec, "vp9", 3) || !strncmp (pl->codec, "vp09", 4))
+    return " VP9";
+  if (want == YT_FORMAT_H264)
+    return "";
+  snprintf (note, sizeof note, " H.264 (no %s within Quality%s)", format_names[want],
+            pl->live ? ": live" : "");
+  return note;
+}
+
 static void play_done (yt_play *pl, const char *err, void *ctx)
 {
   char path[256], cmd[320], msg[300];
@@ -1185,10 +1205,10 @@ static void play_done (yt_play *pl, const char *err, void *ctx)
     if (fail (start_task (cmd, NULL)))
       return;
     if (pl->audio_url && pl->audio.lang[0])
-      set_status ("Playing %dp%s in %s, sound: %s%s", pl->quality, pl->live ? " (live)" : "", player,
+      set_status ("Playing %dp%s%s in %s, sound: %s%s", pl->quality, format_note (pl), pl->live ? " (live)" : "", player,
                   yt_lang_name (pl->audio.lang), pl->audio.original ? " (original)" : pl->audio.dubbed ? " (dubbed)" : "");
     else
-      set_status ("Playing %dp%s in %s", pl->quality, pl->live ? " (live)" : "", player);
+      set_status ("Playing %dp%s%s in %s", pl->quality, format_note (pl), pl->live ? " (live)" : "", player);
   }
 }
 
@@ -1908,7 +1928,7 @@ static void clip_message (const int *b)
 typedef struct { int flags, submenu, icon_flags; int data[3]; } menu_item;
 typedef struct { char title[12]; unsigned char colours[4]; int width, height, gap; menu_item item[32]; } menu_block;
 
-static menu_block player_menu;
+static menu_block player_menu, format_menu;
 static menu_block quality_menu, bar_menu, tile_menu, date_menu, sound_menu, fps_menu, lang_menu, understood_menu,
   mine_menu, copy_menu;
 static char auto_language[32] = "en-GB", auto_region[8] = "GB";   /* from the territory, keyboard and Config */
@@ -1932,6 +1952,7 @@ static void use_my_language (void)
 static void data_load (int *b);
 static void menu_init (menu_block *m, const char *title, int width);
 static void menu_add (menu_block *m, int i, const char *text, int submenu, int flags);
+static void menu_add_ind (menu_block *m, int i, char *text, int size, int flags);
 
 /* ---- the menus' choices, kept ---------------------------------------------
 
@@ -1960,9 +1981,10 @@ static void save_choices (void)
     return;
   fprintf (f, "# TubeSearch's menu choices, saved as you make them (read after Config)\n"
            "max_quality = %d\nmax_fps = %s\naudio_language = %s\nmy_language = %s\nlanguages = %s\nsearch_date = %s\n"
-           "player = %s\n",
+           "player = %s\nvideo_format = %s\n",
            quality, yt_config_get ("max_fps"), yt_config_get ("audio_language"), yt_config_get ("my_language"),
-           yt_config_get ("languages"), yt_date_word (search_date), player_name ());
+           yt_config_get ("languages"), yt_date_word (search_date), player_name (),
+           yt_video_format () == YT_FORMAT_VP9 ? "vp9" : yt_video_format () == YT_FORMAT_AV1 ? "av1" : "h264");
   fclose (f);
 }
 
@@ -1985,6 +2007,39 @@ static void build_fps_menu (void)
   menu_init (&fps_menu, "Frame rate", 260);
   menu_add (&fps_menu, 0, "30 a second", 0, f <= 30 ? 1 : 0);
   menu_add (&fps_menu, 1, "60 a second", 0, (f > 30 ? 1 : 0) | 0x80);
+}
+
+/* Video format: H.264 (the Pi's hardware decodes it), VP9 or AV1 (the
+   ARM decodes them: smaller streams, more work) */
+static void build_format_menu (void)
+{
+  int f = yt_video_format ();
+  menu_init (&format_menu, "Format", 200);
+  menu_add (&format_menu, 0, "H.264", 0, f == YT_FORMAT_H264 ? 1 : 0);
+  menu_add (&format_menu, 1, "VP9", 0, f == YT_FORMAT_VP9 ? 1 : 0);
+  menu_add (&format_menu, 2, "AV1", 0, (f == YT_FORMAT_AV1 ? 1 : 0) | 0x80);
+}
+
+static void choose_format (int i)
+{
+  static const char *const words[] = { "h264", "vp9", "av1" };
+  if (i >= 0 && i <= 2)
+    {
+      yt_config_set ("video_format", words[i]);
+      save_choices ();
+      set_status (i ? "Videos will be asked for in %s (H.264 when a video hasn't got it)"
+                    : "Videos will be asked for in %s", format_names[i]);
+    }
+}
+
+/* "Video format" (12 letters: indirected, as menu_add's text is cut at 12
+   with no end) */
+static void add_format_item (menu_block *m, int i, int flags)
+{
+  static char item[] = "Video format";
+  build_format_menu ();
+  menu_add_ind (m, i, item, sizeof item, flags);
+  m->item[i].submenu = (int) &format_menu;
 }
 
 static void choose_fps (int i)
@@ -2163,12 +2218,13 @@ static void open_iconbar_menu (int x)
   menu_add (&bar_menu, 3, "My channels", 0, 2);
   menu_add (&bar_menu, 4, "Quality", (int) &quality_menu, 0);
   menu_add (&bar_menu, 5, "Frame rate", (int) &fps_menu, 0);
-  menu_add (&bar_menu, 6, "Sound", (int) &sound_menu, 0);
+  add_format_item (&bar_menu, 6, 0);
+  menu_add (&bar_menu, 7, "Sound", (int) &sound_menu, 0);
   build_player_menu ();
-  menu_add (&bar_menu, 7, "Player", (int) &player_menu, 2 /* dotted line */);
-  menu_add (&bar_menu, 8, "Quit", 0, 0x80);
+  menu_add (&bar_menu, 8, "Player", (int) &player_menu, 2 /* dotted line */);
+  menu_add (&bar_menu, 9, "Quit", 0, 0x80);
   menu_open = M_ICONBAR;
-  fail (_swix (Wimp_CreateMenu, _INR (1, 3), &bar_menu, x - 64, 96 + 9 * 44 + 2 * 24));
+  fail (_swix (Wimp_CreateMenu, _INR (1, 3), &bar_menu, x - 64, 96 + 10 * 44 + 2 * 24));
 }
 
 /* The window menu's Subscribe/Unsubscribe: which channel, and where things are */
@@ -2297,6 +2353,7 @@ static void open_tile_menu (int i, int x, int y)
   menu_at.quality = n;
   menu_add (&tile_menu, n++, "Quality", (int) &quality_menu, 0);
   menu_add (&tile_menu, n++, "Frame rate", (int) &fps_menu, 0);
+  add_format_item (&tile_menu, n++, 0);
   menu_add (&tile_menu, n++, "Sound", (int) &sound_menu, 0x80);
   menu_open = M_TILE;
   fail (_swix (Wimp_CreateMenu, _INR (1, 3), &tile_menu, x - 64, y));
@@ -2340,19 +2397,22 @@ static int menu_selection (const int *sel)
       else if (sel[0] == 5 && sel[1] >= 0)
         choose_fps (sel[1]);
       else if (sel[0] == 6 && sel[1] >= 0)
+        choose_format (sel[1]);
+      else if (sel[0] == 7 && sel[1] >= 0)
         choose_sound (sel + 1);
-      else if (sel[0] == 7 && (sel[1] == 0 || sel[1] == 1))
+      else if (sel[0] == 8 && (sel[1] == 0 || sel[1] == 1))
         {
           yt_config_set ("player", sel[1] ? "ReelEGL" : "Reel");
           save_choices ();
           set_status ("Videos will play in %s", player_name ());
         }
-      else if (sel[0] == 8)
+      else if (sel[0] == 9)
         return 1;
       if (adjust)
         {
           build_quality_menu ();
           build_fps_menu ();
+          build_format_menu ();
           build_sound_menu ();
           build_player_menu ();
           _swix (Wimp_CreateMenu, _INR (1, 3), &bar_menu, 0, 0);
@@ -2405,11 +2465,14 @@ static int menu_selection (const int *sel)
       else if (i == q + 1 && sel[1] >= 0)
         choose_fps (sel[1]);
       else if (i == q + 2 && sel[1] >= 0)
+        choose_format (sel[1]);
+      else if (i == q + 3 && sel[1] >= 0)
         choose_sound (sel + 1);
-      if (adjust && i >= q && i <= q + 2)
+      if (adjust && i >= q && i <= q + 3)
         {
           build_quality_menu ();
           build_fps_menu ();
+          build_format_menu ();
           build_sound_menu ();
           _swix (Wimp_CreateMenu, _INR (1, 3), &tile_menu, 0, 0);
           return 0;

@@ -170,6 +170,7 @@ static int usage (void)
 {
   fprintf (stderr, "usage: tscli [-more N] [-dump DIR] [-config FILE] [-client C] [-ejs DIR] [-state DIR] [-work DIR]\n"
                    "             [-date any|today|week|month|year] [-proxy URL|none] [-sound mine|original|LANG] [-fps 30|60]\n"
+                   "             [-format h264|vp9|av1]\n"
                    "             [-lang fr|en-GB...] [-region FR|GB...] [-languages \"en de\"]\n"
                    "             search WORDS... | related ID | channel ID | play ID [LINES] [FILE]\n"
                    "             | feed UC... [UC...] | import FILE | save ID LINES FILE\n"
@@ -315,6 +316,8 @@ int main (int argc, char **argv)
         proxy_override = argv[a + 1];
       else if (!strcmp (argv[a], "-sound"))
         yt_config_set ("audio_language", argv[a + 1]);
+      else if (!strcmp (argv[a], "-format"))
+        yt_config_set ("video_format", argv[a + 1]);
       else if (!strcmp (argv[a], "-fps"))
         yt_config_set ("max_fps", argv[a + 1]);
       else if (!strcmp (argv[a], "-lang"))

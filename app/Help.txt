@@ -37,7 +37,8 @@ In the window:
                         channel's newest videos, or a live stream that has
                         started since
   Menu                  Play, Related, Channel, Save video, Copy, Subscribe,
-                        Back, Refresh, Quality, Frame rate and Sound
+                        Back, Refresh, Quality, Frame rate, Video format
+                        and Sound
 
 Saving a video
 --------------
@@ -99,7 +100,8 @@ Any time. Changing it searches again with the same words; Back returns to
 the results before. Config's search_date sets where it starts.
 
 Menu on the icon bar icon has Info (the version), Search...,
-Subscriptions, My channels, Quality, Frame rate, Sound, Player and Quit.
+Subscriptions, My channels, Quality, Frame rate, Video format, Sound,
+Player and Quit.
 
 Player is the program videos play in: Reel (the default) or ReelEGL, both
 from riscos-ffmpeg. ReelEGL draws the pictures with the Pi's GPU (OpenGL
@@ -112,7 +114,21 @@ Quality (on the menus) is the tallest video asked for: 360p, 480p,
 Pi decodes in hardware up to 1080p, and AAC sound. If a video has nothing
 within both, it keeps to the Quality and takes the slowest frame rate.
 
-Quality, Frame rate, Sound, Player and the Uploaded filter are remembered: they're
+Video format (on the menus) is the coding asked for: H.264 (the default),
+VP9 or AV1. The Pi decodes H.264 in its video hardware; VP9 and AV1 are
+decoded by the ARM, so they're harder work, but their streams are smaller
+for the same picture (useful on a slow connection). On a Pi 4, VP9 plays
+1080p at 30 a second; AV1 needs the multicore Reel for that, so keep to
+720p or less with it otherwise. 60 a second is too much for either. On an
+ARMX6 (or other machine without the Pi's hardware) H.264 at 480p is the
+lightest; VP9 decodes about as fast, AV1 more slowly. If a video hasn't
+got the format chosen within the Quality and Frame rate, it plays as
+H.264, and the status line says so. VP9 and AV1 come from YouTube's two
+DASH streams, not HLS, and live streams are always H.264. Saving a VP9 or
+AV1 video needs riscos-ffmpeg's !FFmpeg5 (older ports may not put them in
+an MP4).
+
+Quality, Frame rate, Video format, Sound, Player and the Uploaded filter are remembered: they're
 saved in Choices:TubeSearch.Choices as you choose them, and used the next
 time TubeSearch starts (over the Config file's settings).
 

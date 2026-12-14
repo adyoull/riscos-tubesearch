@@ -726,6 +726,67 @@ static void test_hls (void)
       CHECK (0);
     free (t);
   }
+  /* Video format: VP9 or AV1 when asked for (DASH, not HLS), H.264 when the
+     format isn't there within Quality and Frame rate */
+  {
+    yt_play p;
+    char *t = load ("player_visionos.json", &len);
+    CHECK (yt_mime_format ("video/mp4; codecs=\"avc1.640020\"") == YT_FORMAT_H264);
+    CHECK (yt_mime_format ("video/webm; codecs=\"vp9\"") == YT_FORMAT_VP9);
+    CHECK (yt_mime_format ("video/webm; codecs=\"vp09.00.51.08\"") == YT_FORMAT_VP9);
+    CHECK (yt_mime_format ("video/webm; codecs=\"vp09.02.51.10.01.09.16.09.00\"") == -1);   /* (HDR) */
+    CHECK (yt_mime_format ("video/mp4; codecs=\"av01.0.08M.08\"") == YT_FORMAT_AV1);
+    CHECK (yt_mime_format ("video/mp4; codecs=\"av01.0.12M.10.0.110.09.16.09.0\"") == -1);   /* (HDR) */
+    CHECK (yt_mime_format ("audio/mp4; codecs=\"mp4a.40.2\"") == -1 && yt_mime_format (NULL) == -1);
+    CHECK (yt_video_format () == YT_FORMAT_H264);
+    yt_config_set ("video_format", "vp9");
+    CHECK (t && yt_video_format () == YT_FORMAT_VP9);
+    if (t && yt_parse_player (t, len, 720, &p, err, sizeof err) == 0)
+      {
+        CHECK (strstr (p.video_url, "itag=247") && p.quality == 720 && !strcmp (p.codec, "vp9") && p.audio_url);
+        CHECK (!yt_want_hls (&p));                                 /* (VP9: the DASH streams) */
+        {
+          char *rj = yt_reel_json (&p, "x");
+          CHECK (rj && strstr (rj, "\"vcodec\":\"vp9\"") && !strstr (rj, "m3u8"));
+          free (rj);
+        }
+        yt_play_free (&p);
+      }
+    else
+      CHECK (0);
+    yt_config_set ("video_format", "av1");
+    if (t && yt_parse_player (t, len, 1080, &p, err, sizeof err) == 0)
+      {
+        CHECK (strstr (p.video_url, "itag=399") && p.quality == 1080 && !strncmp (p.codec, "av01", 4));
+        CHECK (!yt_want_hls (&p));
+        yt_play_free (&p);
+      }
+    else
+      CHECK (0);
+    free (t);
+    /* only taller than Quality, or too fast: H.264 (HLS as usual) */
+    {
+      const char *j = "{\"playabilityStatus\":{\"status\":\"OK\"},\"streamingData\":{\"hlsManifestUrl\":\"https://h/m.m3u8\",\"adaptiveFormats\":["
+        "{\"itag\":137,\"mimeType\":\"video/mp4; codecs=\\\"avc1.640028\\\"\",\"qualityLabel\":\"1080p\",\"fps\":30,\"bitrate\":5,\"url\":\"https://v/137\"},"
+        "{\"itag\":136,\"mimeType\":\"video/mp4; codecs=\\\"avc1.4d401f\\\"\",\"qualityLabel\":\"720p\",\"fps\":30,\"bitrate\":3,\"url\":\"https://v/136\"},"
+        "{\"itag\":399,\"mimeType\":\"video/mp4; codecs=\\\"av01.0.08M.08\\\"\",\"qualityLabel\":\"1080p\",\"fps\":30,\"bitrate\":2,\"url\":\"https://v/399\"},"
+        "{\"itag\":302,\"mimeType\":\"video/webm; codecs=\\\"vp9\\\"\",\"qualityLabel\":\"720p60\",\"fps\":60,\"bitrate\":2,\"url\":\"https://v/302\"},"
+        "{\"itag\":140,\"mimeType\":\"audio/mp4; codecs=\\\"mp4a.40.2\\\"\",\"bitrate\":1,\"url\":\"https://a/140\"}]}}";
+      CHECK (yt_parse_player (j, strlen (j), 1080, &p, err, sizeof err) == 0 && strstr (p.video_url, "/399"));
+      yt_play_free (&p);
+      CHECK (yt_parse_player (j, strlen (j), 720, &p, err, sizeof err) == 0 && strstr (p.video_url, "/136")
+             && !strncmp (p.codec, "avc1", 4) && yt_want_hls (&p));          /* (AV1 only at 1080p) */
+      yt_play_free (&p);
+      yt_config_set ("video_format", "vp9");
+      CHECK (yt_parse_player (j, strlen (j), 720, &p, err, sizeof err) == 0 && strstr (p.video_url, "/136"));  /* (VP9 only 60) */
+      yt_play_free (&p);
+      yt_config_set ("max_fps", "60");
+      CHECK (yt_parse_player (j, strlen (j), 720, &p, err, sizeof err) == 0 && strstr (p.video_url, "/302") && !yt_want_hls (&p));
+      yt_play_free (&p);
+      yt_config_set ("max_fps", "30");
+    }
+    yt_config_set ("video_format", "h264");
+  }
 }
 
 int main (int argc, char **argv)

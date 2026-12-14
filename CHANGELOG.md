@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.2.0-rc17 (2026-12-14): Video format
+
+- Video format on the icon bar menu and a video's menu: H.264 (the
+  default, decoded by the Pi's video hardware), VP9 or AV1 (decoded by the
+  ARM: smaller streams for the same picture, more work). The best stream
+  of that format within Quality and Frame rate is played, from YouTube's
+  DASH streams (VP9 and AV1 aren't in its HLS); 8-bit only (HDR's 10-bit
+  streams are left out). A video without one plays as H.264, as before,
+  and the status line says so ("H.264 (no VP9 within Quality)"); it names
+  VP9 or AV1 when they play. Live streams stay H.264. Kept in Choices
+  (video_format = h264/vp9/av1; also in Config); tscli -format.
+- Measured on an ARMX6 (one Cortex-A9 core), decoding alone, pictures a
+  second: H.264 49/23/11, VP9 51/26/13, AV1 31/15/7.5 at 480p/720p/1080p.
+
 ## 0.2.0-rc16 (2026-12-02): ReelEGL
 
 - Player on the icon bar menu: Reel (the default) or ReelEGL. ReelEGL

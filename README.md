@@ -75,8 +75,10 @@ matching), and again before each search or video. The proxy must accept
 `CONNECT`.
 
 Needs RISC OS 5.28 or later (AcornSSL), SharedUnixLibrary 1.16+ and
-ARMEABISupport (PackMan), Reel 0.1.27+, and a 16 or 32 bit-per-pixel
-desktop.
+ARMEABISupport (PackMan), Reel 0.1.27+ (0.1.33+ recommended: hardware
+H.264 on the R-Comp ARMX6, VP9/AV1 on the other cores with MWC), and a 16
+or 32 bit-per-pixel desktop. Sound in Reel needs SharedSoundBuffer and
+StreamManager.
 
 ## How it works
 

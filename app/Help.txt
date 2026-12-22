@@ -3,15 +3,21 @@
 
 TubeSearch shows YouTube's videos in a desktop window, with their pictures,
 and plays the one you click in Reel (riscos-ffmpeg), which uses the
-Raspberry Pi's hardware decoder through ReelHWAccel. It is not made by
-or connected with YouTube or Google.
+hardware video decoder of the Raspberry Pi, or of the R-Comp ARMX6
+(Reel 0.1.33 or later), through ReelHWAccel. It is not made by or
+connected with YouTube or Google.
 
 It needs:
   - RISC OS 5.28 or later (the AcornSSL module, for https);
   - SharedUnixLibrary 1.16 or later and ARMEABISupport (PackMan);
   - Reel 0.1.27 or later: open the directory that has !Reel in it once,
     so the Filer has seen it (that sets up the *Reel command TubeSearch uses);
-    or ReelEGL instead (Player on the icon bar menu), the same way;
+    or ReelEGL instead (Player on the icon bar menu), the same way.
+    Reel 0.1.33 or later is best: on an ARMX6 it decodes H.264 in the
+    i.MX6's video hardware (run its !VPUFirmware once), and with the
+    optional MWC module it decodes VP9 and AV1 on the other cores;
+  - for sound, the SharedSoundBuffer and StreamManager modules (see
+    Reel's !Help): without them Reel plays the picture only;
   - a desktop of 32 thousand or 16 million colours (the pictures are
     plotted without a colour table).
 
@@ -113,15 +119,18 @@ Quality (on the menus) is the tallest video asked for: 360p, 480p,
 (the default) or 60. TubeSearch asks YouTube for H.264 video, which the
 Pi decodes in hardware up to 1080p, and AAC sound. If a video has nothing
 within both, it keeps to the Quality and takes the slowest frame rate.
+On an ARMX6 with Reel 0.1.33, H.264 plays 720p at 30 a second in a window
+(1080p at about 18-23); Quality 720p suits it.
 
 Video format (on the menus) is the coding asked for: H.264 (the default),
 VP9 or AV1. The Pi decodes H.264 in its video hardware; VP9 and AV1 are
 decoded by the ARM, so they're harder work, but their streams are smaller
 for the same picture (useful on a slow connection). On a Pi 4, VP9 plays
-1080p at 30 a second; AV1 needs the multicore Reel for that, so keep to
-720p or less with it otherwise. 60 a second is too much for either. On an
-ARMX6 (or other machine without the Pi's hardware) H.264 at 480p is the
-lightest; VP9 decodes about as fast, AV1 more slowly. If a video hasn't
+1080p at 30 a second; AV1 needs Reel 0.1.33 with the MWC module (which
+decodes on the other cores) for that, so keep to 720p or less with it
+otherwise. On an ARMX6, keep to H.264: the i.MX6 decodes it in hardware
+(Reel 0.1.33), while VP9 and AV1 fall to the ARM (480p at most). If a
+video hasn't
 got the format chosen within the Quality and Frame rate, it plays as
 H.264, and the status line says so. VP9 and AV1 come from YouTube's two
 DASH streams, not HLS, and live streams are always H.264. Saving a VP9 or

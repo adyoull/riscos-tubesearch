@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0-rc18 (2026-12-22): for Reel 0.1.33
+
+- !Help, Config and README brought up to date with Reel 0.1.33
+  (riscos-ffmpeg riscos26): H.264 is decoded in hardware on the R-Comp
+  ARMX6 too (720p at 30 a second in a window), so H.264 is the format to
+  keep to there; AV1 at 1080p on a Pi 4 needs Reel 0.1.33 with the MWC
+  module; sound needs SharedSoundBuffer and StreamManager. Reel 0.1.27 or
+  later still works. TubeSearch itself is unchanged from rc17.
+
 ## 0.2.0-rc17 (2026-12-14): Video format
 
 - Video format on the icon bar menu and a video's menu: H.264 (the

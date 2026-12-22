@@ -18,11 +18,12 @@ max_quality = 1080
 max_fps = 30
 
 # Video format (Video format on the menus): the coding asked for.
-#   h264  H.264, which the Raspberry Pi decodes in its video hardware
+#   h264  H.264, which the Raspberry Pi decodes in its video hardware, and
+#         the ARMX6 too with Reel 0.1.33 or later (the best choice there)
 #   vp9   VP9: a smaller stream for the same picture; the ARM decodes it
 #         (a Pi 4 manages 1080p at 30 a second)
 #   av1   AV1: smaller still, but much harder work for the ARM (smooth at
-#         1080p30 on a Pi 4 only with the multicore Reel)
+#         1080p30 on a Pi 4 only with Reel 0.1.33 and the MWC module)
 # A video that hasn't got VP9 or AV1 within the Quality and Frame rate is
 # played as H.264. VP9 and AV1 come only as the two DASH streams (not HLS).
 video_format = h264
